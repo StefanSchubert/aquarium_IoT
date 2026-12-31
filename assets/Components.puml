@@ -17,6 +17,13 @@ cloud Somewhere {
     [grafana] -l-> [prometheus]
     [grafana] - http2 : port 8080
 }
+cloud "sabi-project.net (IPv6)" as sabi {
+    interface HTTP as http3
+    [sabi-backend] - http3 : REST API
+}
+
+http1 --> http3 : push temp-\nmeasurement (API-Key)
+
  actor You
  You --> http2 : Web-\nbrowser
 
