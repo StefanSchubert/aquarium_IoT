@@ -19,6 +19,11 @@ import org.springframework.web.client.RestTemplate;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -29,6 +34,19 @@ import java.util.concurrent.TimeUnit;
  * Meaning it will report measurements (currently only temperature) to sabi.
  */
 public class SabiProjectAdapter {
+
+    private final Clock clock;
+    private final RestTemplate restTemplate;
+    private volatile Instant pausedUntil = Instant.MIN;
+
+    public SabiProjectAdapter() {
+        this(Clock.systemUTC(), new RestTemplate());
+    }
+
+    SabiProjectAdapter(Clock clock, RestTemplate restTemplate) {
+        this.clock = clock;
+        this.restTemplate = restTemplate;
+    }
 
     @Autowired
     DS18B20_Device temperatureSensor;
@@ -48,13 +66,22 @@ public class SabiProjectAdapter {
     @Value("${sabi.temperature.api.endpoint}")
     String sabiTemperatureRestEndpointURI;
 
+    /** Replace the current pause. Zero resumes at the next scheduled tick. */
+    public boolean pauseReporting(String apiKey, int hours) {
+        if (!Boolean.TRUE.equals(activatesSabiSupport) || apiKey == null || hours < 0
+                || sabiTemperatureApiKey.isBlank() || "<YOUR API KEY>".equals(sabiTemperatureApiKey)
+                || !MessageDigest.isEqual(sabiTemperatureApiKey.getBytes(StandardCharsets.UTF_8),
+                        apiKey.getBytes(StandardCharsets.UTF_8))) {
+            return false;
+        }
+        pausedUntil = clock.instant().plus(hours, ChronoUnit.HOURS);
+        return true;
+    }
 
     @Scheduled(fixedRateString = "${sabi.tank.temperature.reportrate}", timeUnit = TimeUnit.HOURS)
     public void reportTemperature() {
+        if (!Boolean.TRUE.equals(activatesSabiSupport) || clock.instant().isBefore(pausedUntil)) return;
 
-        if (activatesSabiSupport.equals(Boolean.FALSE)) return; // NOP if user hasn't activated it.
-
-        RestTemplate restTemplate = new RestTemplate();
         HttpHeaders headers = getHttpHeaders();
 
         Double temperatueValue = temperatureSensor.getConreateTemperatueValueInCelsius();

@@ -269,6 +269,24 @@ but also shared/visible in the SABI-Project:
 
 ![](https://raw.githubusercontent.com/StefanSchubert/aquarium_IoT/main/assets/SABI_Reporting.png)
 
+### Pause SABI reporting
+
+When using the sensor outside the tank, pause scheduled uploads while keeping
+local readings available at `/sensor/temp/ds18b20`. For example, on the Pi
+with `SABI_API_KEY` set to your configured tank key, pause for two hours:
+
+```sh
+curl --fail -X POST -H "Sabi-Api-Key: $SABI_API_KEY" 'http://localhost:8080/sabi/pause?hours=2'
+```
+
+Use a trusted HTTPS connection for remote requests. A successful request
+returns 204 and replaces the previous pause. Use `hours=0` to resume early.
+The next scheduled tick at or after expiry takes a fresh reading. Skipped
+readings are never replayed. The pause is held in memory and ends on restart.
+
+Missing, negative or non-integer hours return 400. Disabled SABI reporting or
+a missing, unconfigured or incorrect key returns 403.
+
 
  
 
